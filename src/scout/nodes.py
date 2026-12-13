@@ -101,6 +101,17 @@ def _assess(basis: str, location: str) -> tuple[bool, str]:
     return ambiguous, (DEFAULT_QUESTION if ambiguous else "")
 
 
+def _has_specific_role_and_location(basis: str, location: str) -> bool:
+    core = clean_core(basis).lower()
+    words = re.findall(r"[a-z0-9+#]+", core)
+    return bool(
+        location
+        and len(words) >= 2
+        and any(word in _ROLE_WORDS for word in words)
+        and core not in _VAGUE_CORES
+    )
+
+
 def _structured(llm, model, system: str, user: str):
     try:
         return llm.with_structured_output(model).invoke(
@@ -134,6 +145,11 @@ def make_assess_node(llm=None):
                     question = DEFAULT_QUESTION
                 if judged.location:
                     location = judged.location
+        # A specific role title plus a location is searchable as-is; do not
+        # pause only because seniority or years of experience were not stated.
+        if _has_specific_role_and_location(basis, location):
+            ambiguous = False
+            question = ""
         unresolved = ambiguous and state.get("clarification_rounds", 0) >= MAX_CLARIFICATION_ROUNDS
         return {
             "effective_query": basis,

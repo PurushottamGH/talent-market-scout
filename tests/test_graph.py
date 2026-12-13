@@ -187,6 +187,50 @@ def test_broaden_loop_stops_once_enough_postings_found():
     assert result["brief"]["total_postings"] >= 20
 
 
+class _FakeStructuredLLM:
+    def __init__(self, ambiguous):
+        self._ambiguous = ambiguous
+
+    def with_structured_output(self, model):
+        from scout.schemas import BatchExtraction, MarketBrief, SearchPlan
+
+        if model is SearchPlan:
+            judged = SearchPlan(ambiguous=self._ambiguous, clarifying_question="Which level?")
+        elif model is BatchExtraction:
+            judged = BatchExtraction()
+        elif model is MarketBrief:
+            judged = MarketBrief(query="fake")
+        else:
+            judged = model()
+
+        class _Runnable:
+            def invoke(self, messages):
+                return judged
+
+        return _Runnable()
+
+
+def test_specific_role_and_location_not_paused_by_llm_ambiguity_flag():
+    graph = build_graph(
+        llm=_FakeStructuredLLM(ambiguous=True),
+        fetch_fn=fake_fetch(sample_postings(20)),
+    )
+    result = graph.invoke(
+        {"messages": [], "raw_query": "Data Analyst, Bangalore"}, config("llm-clear-1")
+    )
+    assert "__interrupt__" not in result
+    assert result["brief"]["total_postings"] == 20
+
+
+def test_vague_core_pauses_even_when_llm_says_clear():
+    graph = build_graph(
+        llm=_FakeStructuredLLM(ambiguous=False),
+        fetch_fn=fake_fetch(sample_postings(20)),
+    )
+    result = graph.invoke({"messages": [], "raw_query": "Engineer, Texas"}, config("llm-vague-1"))
+    assert "__interrupt__" in result
+
+
 def test_fetch_jobs_binds_tool_and_uses_model_chosen_arguments():
     from types import SimpleNamespace
 
