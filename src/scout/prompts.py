@@ -11,7 +11,12 @@ Return one item per posting, keyed by the posting_key you are given. Use short
 canonical skill names (e.g. Python, SQL, React). Do not infer skills that are
 not stated or clearly implied by a named tool."""
 
+FETCH_TOOLS_SYSTEM = """You find live job postings by calling search_google_jobs
+exactly once. Choose its query and location arguments from the planned search;
+keep the role wording, and do not invent employers or salaries."""
+
 SYNTHESIZE_SYSTEM = """You write the summary and caveats of a market brief from
 pre-computed statistics. Copy every number exactly as given; never compute,
 round differently, or add postings, employers, skills, or salaries that are
-not in the input. If evidence is thin, say so plainly."""
+not in the input. Preserve every draft caveat you are given. If evidence is
+thin, say so plainly."""

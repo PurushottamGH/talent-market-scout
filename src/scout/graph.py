@@ -6,8 +6,11 @@ from langgraph.types import Send
 from scout.analytics import chunk_batches
 from scout.config import Settings, get_settings
 from scout.nodes import (
+    ENOUGH_POSTINGS_THRESHOLD,
     MAX_CLARIFICATION_ROUNDS,
+    MAX_SEARCH_RETRIES,
     analyze,
+    broaden_search,
     dedupe_jobs,
     make_assess_node,
     make_ask_node,
@@ -40,13 +43,22 @@ def build_graph(
                 max_pages=settings.max_pages,
             )
 
+    search_tool = None
+    if llm is not None:
+        from scout.tools.jobs import make_search_tool
+
+        search_tool = make_search_tool(
+            settings.serpapi_api_key, max_pages=settings.max_pages
+        )
+
     size = batch_size or settings.batch_size
     graph = StateGraph(ScoutState)
     graph.add_node("assess_query", make_assess_node(llm))
     graph.add_node("ask_clarification", make_ask_node(store))
     graph.add_node("plan_search", make_plan_node(llm))
-    graph.add_node("fetch_jobs", make_fetch_node(fetch_fn))
+    graph.add_node("fetch_jobs", make_fetch_node(fetch_fn, llm=llm, search_tool=search_tool))
     graph.add_node("dedupe_jobs", dedupe_jobs)
+    graph.add_node("broaden_search", broaden_search)
     graph.add_node("extract_batch", make_extract_node(llm))
     graph.add_node("analyze", analyze)
     graph.add_node("synthesize", make_synthesize_node(llm))
@@ -69,7 +81,13 @@ def build_graph(
     graph.add_edge("plan_search", "fetch_jobs")
     graph.add_edge("fetch_jobs", "dedupe_jobs")
 
-    def route_to_extract(state: ScoutState):
+    def route_after_dedupe(state: ScoutState):
+        unique = len(state.get("deduped_postings") or [])
+        if (
+            unique < ENOUGH_POSTINGS_THRESHOLD
+            and state.get("search_retry_count", 0) < MAX_SEARCH_RETRIES
+        ):
+            return "broaden_search"
         batches = chunk_batches(state.get("deduped_postings") or [], size=size)
         if not batches:
             return "analyze"
@@ -80,9 +98,14 @@ def build_graph(
 
     graph.add_conditional_edges(
         "dedupe_jobs",
-        route_to_extract,
-        {"extract_batch": "extract_batch", "analyze": "analyze"},
+        route_after_dedupe,
+        {
+            "broaden_search": "broaden_search",
+            "extract_batch": "extract_batch",
+            "analyze": "analyze",
+        },
     )
+    graph.add_edge("broaden_search", "fetch_jobs")
     graph.add_edge("extract_batch", "analyze")
     graph.add_edge("analyze", "synthesize")
     graph.add_edge("synthesize", END)

@@ -16,6 +16,7 @@ class ScoutState(TypedDict, total=False):
     clarification_unresolved: bool
     search_plan: dict | None
     queries_used: list[str]
+    search_retry_count: int
     postings: Annotated[list[dict], operator.add]
     deduped_postings: list[dict]
     batch_postings: list[dict]

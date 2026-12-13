@@ -150,3 +150,86 @@ def test_many_postings_flow_through_extraction_batches():
     assert result["brief"]["total_postings"] == 60
     assert len(result["skill_extractions"]) == 60
     assert result["brief"]["top_skills"]
+
+
+def test_dedupe_broaden_loop_triggers_below_15_and_caps_at_two_retries():
+    recorded = []
+
+    def thin_fetch(query, location=""):
+        recorded.append(query)
+        return (sample_postings(3), None)
+
+    graph = build_graph(llm=None, fetch_fn=thin_fetch)
+    result = graph.invoke(
+        {"messages": [], "raw_query": "Senior Data Analyst", "location": "New York"},
+        config("broaden-cap-1"),
+    )
+    assert result["search_retry_count"] == 2
+    assert result["brief"]["total_postings"] == 3
+    # Initial round uses the planned (seniority-specific) queries; the two
+    # broaden retries fetch again with widened, seniority-free variants.
+    assert len(recorded) > 2
+    assert any("Senior" not in query for query in recorded[2:])
+
+
+def test_broaden_loop_stops_once_enough_postings_found():
+    def fetch(query, location=""):
+        if "Senior" in query:
+            return (sample_postings(3), None)
+        return (sample_postings(20), None)
+
+    graph = build_graph(llm=None, fetch_fn=fetch)
+    result = graph.invoke(
+        {"messages": [], "raw_query": "Senior Data Analyst", "location": "New York"},
+        config("broaden-stop-1"),
+    )
+    assert result["search_retry_count"] == 1
+    assert result["brief"]["total_postings"] >= 20
+
+
+def test_fetch_jobs_binds_tool_and_uses_model_chosen_arguments():
+    from types import SimpleNamespace
+
+    from scout.nodes import make_fetch_node
+
+    class BoundFake:
+        def invoke(self, messages):
+            return SimpleNamespace(
+                tool_calls=[
+                    {
+                        "name": "search_google_jobs",
+                        "args": {"query": "Model Chosen Query", "location": "Bangalore"},
+                    }
+                ]
+            )
+
+    class FakeLLM:
+        def __init__(self):
+            self.bound_tools = None
+
+        def bind_tools(self, tools):
+            self.bound_tools = tools
+            return BoundFake()
+
+    class StubTool:
+        def __init__(self):
+            self.calls = []
+
+        def invoke(self, args):
+            self.calls.append(args)
+            return [JobPosting(title="Analyst", company="Acme").model_dump()]
+
+    llm = FakeLLM()
+    tool = StubTool()
+    fallback_calls = []
+
+    def fallback_fetch(query, location=""):
+        fallback_calls.append(query)
+        return ([], None)
+
+    node = make_fetch_node(fallback_fetch, llm=llm, search_tool=tool)
+    out = node({"queries_used": ["Planned Query"], "location": "New York"})
+    assert llm.bound_tools == [tool]
+    assert tool.calls == [{"query": "Model Chosen Query", "location": "Bangalore"}]
+    assert fallback_calls == []
+    assert out["postings"][0]["title"] == "Analyst"

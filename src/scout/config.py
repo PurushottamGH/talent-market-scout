@@ -8,6 +8,7 @@ class Settings(BaseSettings):
     openai_api_key: str = ""
     anthropic_api_key: str = ""
     google_api_key: str = ""
+    gemini_api_key: str = ""
     groq_api_key: str = ""
     openrouter_api_key: str = ""
     llm_provider: str = ""
@@ -39,11 +40,13 @@ def get_llm(settings: Settings | None = None):
     order = ["openai", "anthropic", "google", "groq", "openrouter"]
     if settings.llm_provider:
         provider = settings.llm_provider.lower()
+        if provider == "gemini":
+            provider = "google"
         order = [provider] + [p for p in order if p != provider]
     keys = {
         "openai": settings.openai_api_key,
         "anthropic": settings.anthropic_api_key,
-        "google": settings.google_api_key,
+        "google": settings.google_api_key or settings.gemini_api_key,
         "groq": settings.groq_api_key,
         "openrouter": settings.openrouter_api_key,
     }

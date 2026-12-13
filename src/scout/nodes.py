@@ -13,6 +13,7 @@ from scout.analytics import (
 from scout.prompts import (
     AMBIGUITY_SYSTEM,
     EXTRACT_SKILLS_SYSTEM,
+    FETCH_TOOLS_SYSTEM,
     PLAN_SYSTEM,
     SYNTHESIZE_SYSTEM,
 )
@@ -26,6 +27,10 @@ from scout.schemas import (
 )
 
 MAX_CLARIFICATION_ROUNDS = 2
+# Fewer unique postings than this is too thin to brief on, so the search is
+# broadened and retried (at most MAX_SEARCH_RETRIES times) before extraction.
+ENOUGH_POSTINGS_THRESHOLD = 15
+MAX_SEARCH_RETRIES = 2
 DEFAULT_QUESTION = (
     "To narrow the search: which role are you interested in (title or domain), "
     "which location, and what experience level?"
@@ -56,8 +61,14 @@ def is_vague_answer(answer: str) -> bool:
 
 def clean_core(text: str) -> str:
     cleaned = re.sub(r"\s+with\s+.*$", "", text or "", flags=re.IGNORECASE).strip()
-    cleaned = re.sub(r"\s+in\s+[A-Z][A-Za-z ]+$", "", cleaned).strip(" .!?")
-    return cleaned or (text or "").strip()
+    cleaned = re.sub(
+        r",\s*(mid-level|entry-level|senior-level)\b.*$", "", cleaned, flags=re.IGNORECASE
+    )
+    cleaned = re.sub(
+        r"\s+in\s+[A-Z][A-Za-z]+(?: [A-Z][A-Za-z]+)?(?:,\s*[A-Z]{2})?$", "", cleaned
+    )
+    cleaned = re.sub(r",\s*[A-Z][A-Za-z]+(?: [A-Z][A-Za-z]+)?(?:,\s*[A-Z]{2})?$", "", cleaned)
+    return cleaned.strip(" .!?") or (text or "").strip()
 
 
 def extract_location(text: str, explicit: str = "") -> str:
@@ -66,6 +77,9 @@ def extract_location(text: str, explicit: str = "") -> str:
     match = re.search(
         r"\bin ([A-Z][A-Za-z]+(?: [A-Z][A-Za-z]+)?)(?:,|\s+with\b|$)", text or ""
     )
+    if match:
+        return match.group(1).strip()
+    match = re.search(r",\s*([A-Z][A-Za-z]+(?: [A-Z][A-Za-z]+)?)\s*(?:,|$)", text or "")
     return match.group(1).strip() if match else ""
 
 
@@ -111,8 +125,13 @@ def make_assess_node(llm=None):
                 f"Query: {basis!r} Location: {location!r}",
             )
             if judged is not None:
-                ambiguous = judged.ambiguous
-                question = judged.clarifying_question or (DEFAULT_QUESTION if ambiguous else "")
+                # Ask when either judge flags ambiguity; a missed clarification
+                # costs more than one unnecessary question.
+                ambiguous = ambiguous or judged.ambiguous
+                if judged.ambiguous and judged.clarifying_question:
+                    question = judged.clarifying_question
+                elif ambiguous:
+                    question = DEFAULT_QUESTION
                 if judged.location:
                     location = judged.location
         unresolved = ambiguous and state.get("clarification_rounds", 0) >= MAX_CLARIFICATION_ROUNDS
@@ -175,12 +194,47 @@ def make_plan_node(llm=None):
     return plan_search
 
 
-def make_fetch_node(fetch_fn):
+def make_fetch_node(fetch_fn, llm=None, search_tool=None):
+    def _fetch_one(query: str, location: str):
+        if llm is not None and search_tool is not None:
+            try:
+                response = llm.bind_tools([search_tool]).invoke(
+                    [
+                        SystemMessage(content=FETCH_TOOLS_SYSTEM),
+                        HumanMessage(
+                            content=(
+                                f"Planned query: {query!r}\n"
+                                f"Planned location: {location!r}"
+                            )
+                        ),
+                    ]
+                )
+                calls = getattr(response, "tool_calls", None) or []
+                if calls and calls[0].get("name", "search_google_jobs") == "search_google_jobs":
+                    args = calls[0].get("args") or {}
+                    result = search_tool.invoke(
+                        {
+                            "query": args.get("query") or query,
+                            "location": args.get("location") or location,
+                        }
+                    )
+                    if (
+                        isinstance(result, list)
+                        and len(result) == 1
+                        and isinstance(result[0], dict)
+                        and "error" in result[0]
+                    ):
+                        return [], result[0]["error"]
+                    return result, None
+            except Exception:
+                pass
+        return fetch_fn(query, location)
+
     def fetch_jobs(state: dict) -> dict:
         postings: list[dict] = []
         errors: list[dict] = []
         for query in state.get("queries_used") or []:
-            result = fetch_fn(query, state.get("location", ""))
+            result = _fetch_one(query, state.get("location", ""))
             if isinstance(result, tuple):
                 items, error = result
             else:
@@ -192,6 +246,32 @@ def make_fetch_node(fetch_fn):
         return {"postings": postings, "errors": errors}
 
     return fetch_jobs
+
+
+def broaden_search(state: dict) -> dict:
+    retry = state.get("search_retry_count", 0) + 1
+    queries = state.get("queries_used") or (state.get("search_plan") or {}).get("queries") or []
+    widened: list[str] = []
+    for query in queries:
+        stripped = re.sub(
+            r"\b(senior|sr\.?|lead|principal|staff|junior|jr\.?)\b\s*",
+            "",
+            query,
+            flags=re.IGNORECASE,
+        )
+        stripped = re.sub(r"\s+", " ", stripped).strip(" ,")
+        widened.append(stripped)
+        if retry >= 2:
+            widened.append(re.sub(r"\s+(jobs\s+)?in\s+[^,]+$", "", stripped).strip())
+    deduped = list(dict.fromkeys(q for q in widened if q))[:3]
+    update = {
+        "queries_used": deduped,
+        "search_retry_count": retry,
+        "search_plan": {**(state.get("search_plan") or {}), "queries": deduped},
+    }
+    if retry >= 2:
+        update["location"] = ""
+    return update
 
 
 def dedupe_jobs(state: dict) -> dict:
@@ -258,6 +338,13 @@ def make_synthesize_node(llm=None):
             caveats.append(
                 "Clarification was not resolved after repeated prompts; "
                 "the search may be broader than intended."
+            )
+        if state.get("search_retry_count", 0):
+            caveats.append(
+                f"Initial results were thin (under {ENOUGH_POSTINGS_THRESHOLD} unique "
+                f"postings), so the search was broadened and refetched "
+                f"{state['search_retry_count']} time(s); title seniority and, on the "
+                "second retry, location filters may have been relaxed."
             )
         if errors:
             caveats.append(f"{len(errors)} search(es) reported errors; see errors field.")
