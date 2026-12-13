@@ -414,6 +414,8 @@ def make_synthesize_node(llm=None):
             confidence=stats["confidence"],
             summary=summary,
             caveats=caveats,
+            assumptions=stats.get("assumptions") or [],
+            run_notes=stats.get("run_notes") or [],
             queries_used=state.get("queries_used") or [],
             errors=errors,
         )

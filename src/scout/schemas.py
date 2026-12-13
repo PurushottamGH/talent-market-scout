@@ -56,5 +56,7 @@ class MarketBrief(BaseModel):
     confidence: str = "low"
     summary: str = ""
     caveats: list[str] = Field(default_factory=list)
+    assumptions: list[str] = Field(default_factory=list)
+    run_notes: list[str] = Field(default_factory=list)
     queries_used: list[str] = Field(default_factory=list)
     errors: list[str] = Field(default_factory=list)

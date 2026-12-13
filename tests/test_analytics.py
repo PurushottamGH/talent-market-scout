@@ -1,3 +1,5 @@
+import pytest
+
 from scout.analytics import (
     chunk_batches,
     compute_stats,
@@ -7,6 +9,7 @@ from scout.analytics import (
     normalize_salary,
     percentile,
     posting_key,
+    salary_from_description,
 )
 from scout.schemas import JobPosting
 
@@ -108,6 +111,62 @@ def test_compute_stats_zero_postings_is_honest():
     assert stats["salary"]["median"] is None
     assert stats["salary"]["disclosure_rate"] == 0.0
     assert stats["confidence"] == "low"
+
+
+def test_inr_lpa_range_parses_to_annual_inr():
+    assert normalize_salary("₹6 - ₹12 LPA") == (600000, 1200000, "INR")
+
+
+def test_inr_lakh_word_and_rs_marker():
+    assert normalize_salary("Rs. 12 lakhs per annum") == (1200000, 1200000, "INR")
+    assert normalize_salary("INR 18 LPA") == (1800000, 1800000, "INR")
+
+
+def test_inr_converts_to_usd_at_static_rate():
+    result = normalize_salary("₹12 LPA", target_currency="USD")
+    assert result == pytest.approx((1200000 / 85, 1200000 / 85, "USD"))
+
+
+def test_description_valuation_and_bare_numbers_are_not_salaries():
+    assert salary_from_description("Acme is a $1.5B company hiring analysts") is None
+    stats = compute_stats(
+        [
+            posting(description="Acme, a $1.5B company, has 6,000,000 users"),
+            posting(title="Other", description="Our platform serves 6,000,000 customers"),
+        ],
+        {},
+    )
+    assert stats["salary"]["disclosed"] == 0
+    assert stats["salary"]["median"] is None
+
+
+def test_description_salary_requires_pay_context_and_drops_outliers():
+    stats = compute_stats(
+        [
+            posting(
+                title="Analyst A",
+                description="Acme is a $1.5B company. Salary for this role is $95,000 per year.",
+            ),
+            posting(title="Analyst B", salary_text="$6,000,000 a year"),
+        ],
+        {},
+    )
+    assert stats["target_currency"] == "USD"
+    assert stats["salary"]["disclosed"] == 1
+    assert stats["salary"]["median"] == 95000
+    assert any("Dropped" in note for note in stats["assumptions"])
+
+
+def test_inr_salaries_convert_into_sane_usd_stats_with_run_note():
+    postings = [
+        posting(title="Analyst A", salary_text="₹6 - ₹12 LPA"),
+        posting(title="Analyst B", salary_text="₹18 LPA"),
+    ]
+    stats = compute_stats(postings, {})
+    assert stats["salary"]["currency"] == "USD"
+    assert stats["salary"]["disclosed"] == 2
+    assert stats["salary"]["median"] == pytest.approx(((900000 / 85) + (1800000 / 85)) / 2)
+    assert any("1/85" in note for note in stats["run_notes"])
 
 
 def test_recency_buckets_parse_relative_dates():

@@ -1,16 +1,16 @@
 {
   "query": "Data Analyst, Bangalore",
   "location": "Bangalore",
-  "generated_at": "2026-12-13T17:17:35.922935+00:00",
-  "total_postings": 27,
+  "generated_at": "2026-12-13T17:35:51.525353+00:00",
+  "total_postings": 28,
   "salary": {
     "currency": "USD",
-    "disclosed": 7,
-    "total": 27,
-    "disclosure_rate": 0.2593,
-    "median": 6000000.0,
-    "p25": 6000000.0,
-    "p75": 1560000000.0
+    "disclosed": 0,
+    "total": 28,
+    "disclosure_rate": 0.0,
+    "median": null,
+    "p25": null,
+    "p75": null
   },
   "top_employers": [
     {
@@ -56,60 +56,61 @@
   ],
   "top_skills": [
     {
-      "name": "Data Analysis",
-      "count": 3
+      "name": "SQL",
+      "count": 19
     },
     {
-      "name": "Power BI",
-      "count": 3
+      "name": "Data Analysis",
+      "count": 19
+    },
+    {
+      "name": "Communication",
+      "count": 19
     },
     {
       "name": "Python",
-      "count": 3
+      "count": 14
     },
     {
-      "name": "SQL",
-      "count": 3
+      "name": "Power BI",
+      "count": 9
     },
     {
-      "name": "AWS",
-      "count": 2
+      "name": "Machine Learning",
+      "count": 9
     },
     {
-      "name": "Data Visualization",
-      "count": 1
+      "name": "Excel",
+      "count": 8
     },
     {
-      "name": "Power Query",
-      "count": 1
+      "name": "Statistics",
+      "count": 7
     },
     {
-      "name": "Azure",
-      "count": 1
+      "name": "GCP",
+      "count": 5
     },
     {
-      "name": "Google BigQuery",
-      "count": 1
-    },
-    {
-      "name": "Power Platform",
-      "count": 1
+      "name": "Tableau",
+      "count": 5
     }
   ],
   "recency": {
-    "last_7_days": 17,
-    "last_30_days": 8,
-    "older_or_unknown": 2
+    "last_7_days": 18,
+    "last_30_days": 7,
+    "older_or_unknown": 3
   },
   "confidence": "medium",
-  "summary": "The dataset contains 27 total postings, indicating thin evidence overall. By posting recency, 17 were within the last 7 days, 8 within the last 30 days, and 2 are older or unknown. Top employers are Alstom (2), Labcorp (2), and Eurofins (2), followed by several employers with 1 posting each. Top skills are tied among Data Analysis (3), Power BI (3), Python (3), and SQL (3), followed by AWS (2). Salary disclosure is limited to 7 postings (disclosure rate of 0.2593), with a median of 6000000.0 USD, p25 of 6000000.0 USD, and p75 of 1560000000.0 USD.",
+  "summary": "Found 28 unique postings, but none disclosed a usable salary in the dominant currency, so no salary range is reported. Most frequent employers: Alstom (2), Labcorp (2), Eurofins (2). Most requested skills: SQL (19), Data Analysis (19), Communication (19), Python (14), Power BI (9).",
   "caveats": [
-    "Salary was disclosed in only 26% of postings, so the salary range rests on a minority of the sample.",
-    "Evidence is thin due to a low sample size of 27 total postings."
+    "Salary was disclosed in only 0% of postings, so the salary range rests on a minority of the sample."
   ],
+  "assumptions": [],
+  "run_notes": [],
   "queries_used": [
     "Data Analyst Bangalore",
-    "Data Analyst jobs in Bangalore",
+    "Data Analyst jobs Bangalore",
     "Data Analyst openings in Bangalore"
   ],
   "errors": []

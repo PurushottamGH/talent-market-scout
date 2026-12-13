@@ -1,19 +1,19 @@
 # Market brief: Data Analyst, Bangalore
 
 - Location: Bangalore
-- Generated: 2026-12-13T17:17:35.922935+00:00
-- Postings analyzed: 27
+- Generated: 2026-12-13T17:35:51.525353+00:00
+- Postings analyzed: 28
 - Confidence: medium
 
 ## Summary
 
-The dataset contains 27 total postings, indicating thin evidence overall. By posting recency, 17 were within the last 7 days, 8 within the last 30 days, and 2 are older or unknown. Top employers are Alstom (2), Labcorp (2), and Eurofins (2), followed by several employers with 1 posting each. Top skills are tied among Data Analysis (3), Power BI (3), Python (3), and SQL (3), followed by AWS (2). Salary disclosure is limited to 7 postings (disclosure rate of 0.2593), with a median of 6000000.0 USD, p25 of 6000000.0 USD, and p75 of 1560000000.0 USD.
+Found 28 unique postings, but none disclosed a usable salary in the dominant currency, so no salary range is reported. Most frequent employers: Alstom (2), Labcorp (2), Eurofins (2). Most requested skills: SQL (19), Data Analysis (19), Communication (19), Python (14), Power BI (9).
 
 ## Salary
 
 | Currency | Disclosed | Median | P25 | P75 |
 | --- | --- | --- | --- | --- |
-| USD | 7/27 (26%) | USD 6,000,000 | USD 6,000,000 | USD 1,560,000,000 |
+| USD | 0/28 (0%) | Not disclosed | Not disclosed | Not disclosed |
 
 ## Top employers
 
@@ -34,32 +34,31 @@ The dataset contains 27 total postings, indicating thin evidence overall. By pos
 
 | Skill | Postings |
 | --- | --- |
-| Data Analysis | 3 |
-| Power BI | 3 |
-| Python | 3 |
-| SQL | 3 |
-| AWS | 2 |
-| Data Visualization | 1 |
-| Power Query | 1 |
-| Azure | 1 |
-| Google BigQuery | 1 |
-| Power Platform | 1 |
+| SQL | 19 |
+| Data Analysis | 19 |
+| Communication | 19 |
+| Python | 14 |
+| Power BI | 9 |
+| Machine Learning | 9 |
+| Excel | 8 |
+| Statistics | 7 |
+| GCP | 5 |
+| Tableau | 5 |
 
 ## Recency
 
 | Window | Postings |
 | --- | --- |
-| last_7_days | 17 |
-| last_30_days | 8 |
-| older_or_unknown | 2 |
+| last_7_days | 18 |
+| last_30_days | 7 |
+| older_or_unknown | 3 |
 
 ## Queries used
 
 - Data Analyst Bangalore
-- Data Analyst jobs in Bangalore
+- Data Analyst jobs Bangalore
 - Data Analyst openings in Bangalore
 
 ## Caveats
 
-- Salary was disclosed in only 26% of postings, so the salary range rests on a minority of the sample.
-- Evidence is thin due to a low sample size of 27 total postings.
+- Salary was disclosed in only 0% of postings, so the salary range rests on a minority of the sample.

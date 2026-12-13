@@ -3,8 +3,18 @@ from collections import Counter
 
 from scout.schemas import JobPosting
 
-_CURRENCY_BY_SYMBOL = {"$": "USD", "£": "GBP", "€": "EUR"}
-_CURRENCY_BY_CODE = {"USD": "USD", "GBP": "GBP", "EUR": "EUR"}
+_CURRENCY_BY_SYMBOL = {"$": "USD", "£": "GBP", "€": "EUR", "₹": "INR"}
+_CURRENCY_BY_CODE = {"USD": "USD", "GBP": "GBP", "EUR": "EUR", "INR": "INR", "RS": "INR"}
+
+# Static FX rates to USD, reviewed manually (not live rates). Every brief is
+# normalized to target_currency="USD" so quartiles never mix currencies.
+FX_TO_USD = {"USD": 1.0, "INR": 1 / 85, "GBP": 1.27, "EUR": 1.08}
+SALARY_MIN_USD = 2000
+SALARY_MAX_USD = 600000
+_LAKH_SUFFIXES = {"l", "lpa", "lakh", "lakhs"}
+_PAY_CONTEXT_RE = re.compile(
+    r"\b(salary|compensation|ctc|pay)\b|/yr\b|/hr\b|per\s+annum|\blpa\b", re.IGNORECASE
+)
 
 # Canonical skill -> aliases seen in postings. Keep this list interview-readable;
 # extraction is substring/word matching over title + description.
@@ -82,44 +92,67 @@ def chunk_batches(items: list, size: int = 25) -> list[list]:
     return [items[i : i + size] for i in range(0, len(items), size)]
 
 
-def normalize_salary(text: str | None) -> tuple[float, float, str] | None:
+def _detect_currency(text: str) -> str:
+    markers: list[tuple[int, str]] = []
+    for symbol, currency in _CURRENCY_BY_SYMBOL.items():
+        for match in re.finditer(re.escape(symbol), text):
+            markers.append((match.start(), currency))
+    for match in re.finditer(r"\b(USD|GBP|EUR|INR|Rs\.?)\b", text, re.IGNORECASE):
+        markers.append((match.start(), _CURRENCY_BY_CODE[match.group(1).upper().rstrip(".")]))
+    if markers:
+        return min(markers)[1]
+    if re.search(r"\blakhs?\b|\blpa\b", text, re.IGNORECASE):
+        return "INR"
+    return "USD"
+
+
+def _extract_amounts(text: str | None) -> tuple[float, float, str] | None:
+    """Annual (low, high, source_currency), or None when no salary-like amount."""
     if not text:
         return None
-    currency = "USD"
-    symbol_match = re.search(r"[$£€]", text)
-    if symbol_match:
-        currency = _CURRENCY_BY_SYMBOL[symbol_match.group(0)]
-    else:
-        code_match = re.search(r"\b(USD|GBP|EUR)\b", text, re.IGNORECASE)
-        if code_match:
-            currency = _CURRENCY_BY_CODE[code_match.group(1).upper()]
+    currency = _detect_currency(text)
 
-    # An amount counts only with a currency marker or a k/M suffix; bare numbers
-    # in prose ("5 years", "2024") are not salaries.
-    amounts: list[float] = []
+    # An amount counts only with a currency marker or a unit suffix (k/M/lakh);
+    # bare numbers in prose ("5 years", "2024", "6,000,000 users") are not salaries.
+    raw: list[tuple[float, float]] = []
     for match in re.finditer(
-        r"(?:[$£€]\s*|\b(?:USD|GBP|EUR)\s*)?(\d[\d,]*\.?\d*)\s*([kKmM])?", text
+        r"(?:[$£€₹]\s*|\b(?:USD|GBP|EUR|INR|Rs\.?)\s*)?(\d[\d,]*\.?\d*)\s*(lakhs?|lpa|[kKmMl])?\b",
+        text,
+        re.IGNORECASE,
     ):
-        has_marker = bool(re.search(r"[$£€]", match.group(0))) or bool(
-            re.search(r"\b(USD|GBP|EUR)\b", match.group(0), re.IGNORECASE)
-        )
         suffix = (match.group(2) or "").lower()
-        if not (has_marker or suffix):
+        has_marker = (
+            bool(re.search(r"[$£€₹]|\b(?:USD|GBP|EUR|INR|Rs\.?)\b", match.group(0), re.IGNORECASE))
+            or suffix in _LAKH_SUFFIXES
+            or suffix in ("k", "m")
+        )
+        if not has_marker:
             continue
-        value = float(match.group(1).replace(",", ""))
+        multiplier = 1.0
         if suffix == "k":
-            value *= 1_000
+            multiplier = 1_000
         elif suffix == "m":
-            value *= 1_000_000
-        amounts.append(value)
-        if len(amounts) == 2:
+            multiplier = 1_000_000
+        elif suffix in _LAKH_SUFFIXES and currency == "INR":
+            multiplier = 100_000
+        raw.append((float(match.group(1).replace(",", "")), multiplier))
+        if len(raw) == 2:
             break
-    if not amounts:
+    if not raw:
         return None
+
+    # A range like "₹6 - ₹12 LPA" shares the suffix with the first amount.
+    shared = max(multiplier for _, multiplier in raw)
+    amounts = [
+        (value * shared if multiplier == 1 and shared > 1 and value < 10000 else value) * multiplier
+        for value, multiplier in raw
+    ]
 
     lowered = text.lower()
     if re.search(r"\bper hour\b|\ban hour\b|/hr\b|\bhourly\b", lowered):
         multiplier = 2080  # 40 hrs/week * 52 weeks: hourly -> annual
+    elif re.search(r"\blpa\b", lowered):
+        multiplier = 1  # LPA is already per annum (in lakhs, handled above)
     elif re.search(r"\bper month\b|\ba month\b|/mo\b|\bmonthly\b", lowered):
         multiplier = 12
     elif re.search(r"\bper week\b|\ba week\b|weekly\b", lowered):
@@ -128,8 +161,38 @@ def normalize_salary(text: str | None) -> tuple[float, float, str] | None:
         multiplier = 260
     else:
         multiplier = 1
-    low, high = min(amounts) * multiplier, max(amounts) * multiplier
-    return low, high, currency
+    return min(amounts) * multiplier, max(amounts) * multiplier, currency
+
+
+def _convert_salary(
+    low: float, high: float, source: str, target_currency: str
+) -> tuple[float, float, str] | None:
+    usd_low = low * FX_TO_USD.get(source, 1.0)
+    usd_high = high * FX_TO_USD.get(source, 1.0)
+    if usd_low < SALARY_MIN_USD or usd_high > SALARY_MAX_USD:
+        return None
+    target_rate = FX_TO_USD.get(target_currency.upper(), 1.0)
+    return usd_low / target_rate, usd_high / target_rate, target_currency.upper()
+
+
+def normalize_salary(
+    text: str | None, target_currency: str | None = None
+) -> tuple[float, float, str] | None:
+    parsed = _extract_amounts(text)
+    if parsed is None:
+        return None
+    if target_currency is None:
+        return parsed
+    return _convert_salary(parsed[0], parsed[1], parsed[2], target_currency)
+
+
+def salary_from_description(text: str | None) -> str | None:
+    """Pay-anchored sentences only; bare figures in prose are never salaries."""
+    if not text:
+        return None
+    segments = [s for s in re.split(r"(?<=[.!?;])\s+|\n+", text) if s.strip()]
+    anchored = [segment for segment in segments if _PAY_CONTEXT_RE.search(segment)]
+    return " ".join(anchored) if anchored else None
 
 
 def percentile(values: list[float], p: float) -> float | None:
@@ -189,20 +252,40 @@ def _days_ago(posted_at: str | None) -> int | None:
     return amount * {"day": 1, "week": 7, "month": 30}[unit]
 
 
-def compute_stats(postings: list[JobPosting], skill_map: dict[str, list[str]]) -> dict:
+def compute_stats(
+    postings: list[JobPosting],
+    skill_map: dict[str, list[str]],
+    target_currency: str = "USD",
+) -> dict:
     total = len(postings)
-    parsed: list[tuple[float, str]] = []
-    for posting in postings:
-        result = normalize_salary(posting.salary_text) or normalize_salary(posting.description)
-        if result:
-            low, high, currency = result
-            parsed.append(((low + high) / 2, currency))
-
-    currency = "USD"
+    target = target_currency.upper()
     values: list[float] = []
-    if parsed:
-        currency = Counter(c for _, c in parsed).most_common(1)[0][0]
-        values = [v for v, c in parsed if c == currency]
+    dropped_outliers = 0
+    inr_converted = 0
+    other_converted = 0
+    for posting in postings:
+        candidates: list[str] = []
+        if posting.salary_text:
+            candidates.append(posting.salary_text)
+        segment = salary_from_description(posting.description)
+        if segment:
+            candidates.append(segment)
+        for candidate in candidates:
+            parsed = _extract_amounts(candidate)
+            if parsed is None:
+                continue
+            converted = _convert_salary(parsed[0], parsed[1], parsed[2], target)
+            if converted is None:
+                dropped_outliers += 1
+                continue
+            values.append((converted[0] + converted[1]) / 2)
+            if parsed[2] == "INR":
+                inr_converted += 1
+            elif parsed[2] != "USD":
+                other_converted += 1
+            break
+
+    currency = target
 
     skill_counts: Counter = Counter()
     for skills in skill_map.values():
@@ -229,7 +312,7 @@ def compute_stats(postings: list[JobPosting], skill_map: dict[str, list[str]]) -
         else:
             recency["older_or_unknown"] += 1
 
-    disclosure_rate = (len(parsed) / total) if total else 0.0
+    disclosure_rate = (len(values) / total) if total else 0.0
     # Confidence reflects evidence volume, not how good the numbers look:
     # high needs a decent sample with real salary disclosure.
     if total >= 25 and disclosure_rate >= 0.3:
@@ -239,11 +322,32 @@ def compute_stats(postings: list[JobPosting], skill_map: dict[str, list[str]]) -
     else:
         confidence = "low"
 
+    assumptions: list[str] = []
+    if dropped_outliers:
+        assumptions.append(
+            f"Dropped {dropped_outliers} salary figure(s) outside the USD "
+            f"{SALARY_MIN_USD:,}-{SALARY_MAX_USD:,} annual sanity bound."
+        )
+    run_notes: list[str] = []
+    if inr_converted:
+        run_notes.append(
+            f"Converted {inr_converted} INR salary figure(s) to {target} at a static "
+            "1 INR = 1/85 USD rate."
+        )
+    if other_converted:
+        run_notes.append(
+            "Converted non-USD salaries to "
+            f"{target} at static FX rates (GBP 1.27, EUR 1.08 USD)."
+        )
+
     return {
         "total_postings": total,
+        "target_currency": target,
+        "assumptions": assumptions,
+        "run_notes": run_notes,
         "salary": {
             "currency": currency,
-            "disclosed": len(parsed),
+            "disclosed": len(values),
             "total": total,
             "disclosure_rate": round(disclosure_rate, 4),
             "median": percentile(values, 50),

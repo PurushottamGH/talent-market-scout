@@ -18,7 +18,13 @@ only where language is genuinely ambiguous — judging whether a query needs
 clarification, planning search variants, extracting/canonicalizing skills
 per batch, and drafting the summary/caveats. Even then, the synthesize node
 overrides any LLM-returned numbers with the computed stats, so a fluent but
-wrong model cannot move a median.
+wrong model cannot move a median. Salary parsing is deliberately strict:
+Indian formats (`₹`, `Rs.`, `LPA`, lakh/lakhs ×100,000) are converted to USD
+at a documented static 1 INR = 1/85 rate (noted in the brief's `run_notes`),
+description text is only mined in pay-anchored sentences (`salary`,
+`compensation`, `CTC`, `pay`, `/yr`, `/hr`, `per annum`, `LPA`), and any
+figure outside a USD 2,000–600,000 annual sanity bound is dropped and logged
+in `assumptions` — a `$1.5B company` valuation can never become a salary.
 
 **Human-in-the-loop as a graph property, not a prompt.** Ambiguity routes to
 `ask_clarification`, which calls LangGraph's `interrupt()`. The CLI and the
@@ -79,30 +85,36 @@ debugging model code.
 
 ## Results from the sample runs
 
-Both samples in `samples/` were regenerated through the real LLM path
-(Gemini `gemini-3.8-flash`): the run recorded 5 successful `SearchPlan`
-structured calls, 6 `llm.bind_tools([search_google_jobs])` calls (the model
-chose the tool arguments from the planned queries), 3 successful
-`BatchExtraction` calls, and 2 successful `with_structured_output(MarketBrief)`
-calls. Total SerpApi usage across both runs: exactly 12 calls (3 planned
-queries × 2 pages × 2 runs; neither run needed the broaden loop). Numeric
-fields in both briefs still come from the deterministic stats — the LLM
-drafted only the summaries/caveats.
+Both samples in `samples/` were generated through the real LLM path
+(Gemini `gemini-3.8-flash`). The original pair recorded 5 successful
+`SearchPlan` structured calls, 6 `llm.bind_tools([search_google_jobs])`
+calls (the model chose the tool arguments), 3 successful
+`BatchExtraction` calls, and 2 successful
+`with_structured_output(MarketBrief)` calls, using exactly 12 SerpApi calls
+(3 planned queries × 2 pages × 2 runs; neither needed the broaden loop).
+Numeric fields in both briefs still come from the deterministic stats.
 
-- Clear query ("Data Analyst, Bangalore"): no pause, 27 unique postings,
-  confidence medium. Salary was disclosed in only 7/27 postings (26%), and
-  the resulting quartiles are implausible as USD figures (median
-  6,000,000, P75 1,560,000,000): Bangalore salary strings arrive in mixed
-  formats/currencies, the parser groups by the dominant detected currency,
-  and large non-salary numbers in snippets leak through the description
-  fallback. The brief's low-disclosure caveat flags the thin evidence, but
-  ₹/INR-aware parsing plus outlier rejection is the honest follow-up fix
-  (below) — the sample is kept as generated rather than hand-corrected.
+- Clear query ("Data Analyst, Bangalore"): no pause, 28 unique postings,
+  confidence medium — regenerated after the salary-parser fix below. The
+  regenerated brief honestly reports **no usable salary (0/28 disclosed,
+  median None)**: probes across the planned query variants found
+  `salary_text` on 0/20 sampled Bangalore postings and no pay figures in
+  the descriptions at all — the only currency amounts present are company
+  boilerplate ("€40 billion global revenue", "$30 billion business"). The
+  previous generation's median USD 6,000,000 / P75 USD 1.56B was entirely
+  that leakage, mined by the old unanchored description scan. INR/LPA
+  parsing (`₹6–12 LPA` → USD at the static 1/85 rate in `run_notes`) is
+  implemented and unit-tested for when Indian salary strings do appear;
+  on this evidence there are none to convert. This regeneration also hit
+  Gemini rate limits on the plan/extract/synthesize structured calls, so
+  those steps used their deterministic fallbacks while tool binding
+  succeeded for all 3 planned queries (6 SerpApi calls).
 - Ambiguous query ("Engineer, Texas"): paused with a discipline question,
   resumed with "Software Engineer in Austin, TX, mid-level", producing 42
   unique postings, median USD 172,750 (P25 113,750), 67% disclosure,
-  confidence high. Its P75 (6,000,000) shows the same outlier leak from
-  salary strings in descriptions, at the top quartile only.
+  confidence high. This sample predates the parser fix (it was not
+  regenerated): its P75 (6,000,000) carries the same boilerplate leak at
+  the top quartile and would now be rejected by the sanity bound.
 
 One extraction batch hit a Gemini rate limit (`GoogleRateLimitError`); that
 batch silently fell back to deterministic skill extraction and the run
@@ -121,9 +133,7 @@ of the `api_key` parameter before they can reach logs, briefs, or commits.
 
 - Persist checkpoints (`SqliteSaver`) so web runs survive restarts.
 - Cache SerpApi pages per query+location to spend quota once for repeat runs.
-- Location-aware currency handling beyond the dominant-currency rule
-  (₹/INR lakh/crore formats and outlier rejection for non-salary figures in
-  descriptions, both observed in the Bangalore/Austin samples), and
-  per-seniority salary cuts once sample sizes allow.
+- Per-seniority salary cuts once sample sizes allow, and live FX rates in
+  place of the static conversion table.
 - A second pass that fetches full descriptions for postings whose snippets
   omit salary, to raise the disclosure rate honestly.

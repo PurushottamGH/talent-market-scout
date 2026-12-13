@@ -110,8 +110,9 @@ Two real runs through the live LLM path (Gemini tool-calling plus structured
 output; no fabricated postings; 12 SerpApi calls total) live in `samples/`:
 
 - `clear-run.json` / `.md` / `-qa.json` — "Data Analyst, Bangalore", answered
-  directly with no pause: 27 unique postings, salary disclosed in 26%
-  (7/27; see the salary-format quirk in `WRITEUP.md`).
+  directly with no pause: 28 unique postings, confidence medium, and honestly
+  **no usable salary** — SerpApi returns no salary fields or pay figures for
+  these Bangalore roles (see the salary-leakage fix in `WRITEUP.md`).
 - `ambiguous-run.json` / `.md` / `-qa.json` — "Engineer, Texas" paused for
   clarification and resumed with "Software Engineer in Austin, TX,
   mid-level": 42 unique postings, median advertised salary USD 172,750

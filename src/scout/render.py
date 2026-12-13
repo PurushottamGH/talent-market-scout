@@ -56,6 +56,12 @@ def brief_to_markdown(brief: MarketBrief | dict) -> str:
     lines += [f"- {query}" for query in brief.queries_used] or ["- None recorded"]
     lines += ["", "## Caveats", ""]
     lines += [f"- {caveat}" for caveat in brief.caveats] or ["- None recorded"]
+    if brief.assumptions:
+        lines += ["", "## Assumptions", ""]
+        lines += [f"- {note}" for note in brief.assumptions]
+    if brief.run_notes:
+        lines += ["", "## Run notes", ""]
+        lines += [f"- {note}" for note in brief.run_notes]
     if brief.errors:
         lines += ["", "## Errors", ""]
         lines += [f"- {error}" for error in brief.errors]
