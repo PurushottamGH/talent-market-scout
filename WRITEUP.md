@@ -47,6 +47,24 @@ this way against live SerpApi data, so they are reproducible without any
 LLM spend. Adding a key upgrades the same nodes to structured-output LLM
 calls without changing interfaces.
 
+## Results from the sample runs
+
+Both samples in `samples/` are real SerpApi runs (13 searches total including
+a one-page probe), produced without an LLM key:
+
+- Clear query ("Senior Data Analyst", New York): 45 unique postings, median
+  advertised salary USD 120,000 (P25 95,209 / P75 175,000), 82% salary
+  disclosure, top skills SQL (37) and Python (26).
+- Ambiguous query ("data jobs"): one clarification round produced 56 unique
+  postings, median USD 109,250 (P25 85,000 / P75 174,792), 82% disclosure.
+  The same employers/skills dominating both runs is a useful sanity signal
+  that clarification converged on the intended market.
+
+One honest wart: SerpApi occasionally returns placeholder company strings
+(e.g. "current"), which flow into the employer table unchanged. Filtering
+those would be a one-line denylist in `analytics.py` once more samples show
+which placeholders actually recur.
+
 ## Secret handling
 
 Keys exist only in the local `.env` (git-ignored before the first commit).

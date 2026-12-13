@@ -1,0 +1,112 @@
+{
+  "query": "data jobs",
+  "location": "New York",
+  "generated_at": "2026-12-13T16:55:01.591556+00:00",
+  "total_postings": 56,
+  "salary": {
+    "currency": "USD",
+    "disclosed": 46,
+    "total": 56,
+    "disclosure_rate": 0.8214,
+    "median": 109250.0,
+    "p25": 85000.0,
+    "p75": 174791.625
+  },
+  "top_employers": [
+    {
+      "name": "NYU Langone Health",
+      "count": 2
+    },
+    {
+      "name": "Columbia University",
+      "count": 2
+    },
+    {
+      "name": "current",
+      "count": 2
+    },
+    {
+      "name": "Rightway",
+      "count": 1
+    },
+    {
+      "name": "CITI",
+      "count": 1
+    },
+    {
+      "name": "United Fuel Services in New York",
+      "count": 1
+    },
+    {
+      "name": "Acorns",
+      "count": 1
+    },
+    {
+      "name": "Atom Learning",
+      "count": 1
+    },
+    {
+      "name": "Darkroom",
+      "count": 1
+    },
+    {
+      "name": "Capgemini",
+      "count": 1
+    }
+  ],
+  "top_skills": [
+    {
+      "name": "SQL",
+      "count": 42
+    },
+    {
+      "name": "Python",
+      "count": 33
+    },
+    {
+      "name": "Data Analysis",
+      "count": 32
+    },
+    {
+      "name": "Communication",
+      "count": 28
+    },
+    {
+      "name": "Statistics",
+      "count": 23
+    },
+    {
+      "name": "Tableau",
+      "count": 22
+    },
+    {
+      "name": "Excel",
+      "count": 22
+    },
+    {
+      "name": "Power BI",
+      "count": 21
+    },
+    {
+      "name": "AWS",
+      "count": 9
+    },
+    {
+      "name": "Machine Learning",
+      "count": 8
+    }
+  ],
+  "recency": {
+    "last_7_days": 14,
+    "last_30_days": 10,
+    "older_or_unknown": 32
+  },
+  "confidence": "high",
+  "summary": "Based on 56 unique postings for 'data jobs' in New York, the median advertised salary is USD 109,250 (P25 85,000, P75 174,792), disclosed in 82% of postings. Most frequent employers: NYU Langone Health (2), Columbia University (2), current (2). Most requested skills: SQL (42), Python (33), Data Analysis (32), Communication (28), Statistics (23).",
+  "caveats": [],
+  "queries_used": [
+    "Data Analyst jobs in New York",
+    "Data Analyst"
+  ],
+  "errors": []
+}

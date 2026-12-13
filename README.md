@@ -87,9 +87,13 @@ pagination/failure honesty, and batched extraction. Mocks live only in tests.
 
 Two real runs (no fabricated postings) live in `samples/`:
 
-- `clear-run.json` / `.md` / `-qa.json` — a specific query, no clarification.
-- `ambiguous-run.json` / `.md` / `-qa.json` — a vague query resolved through
-  one clarification round.
+- `clear-run.json` / `.md` / `-qa.json` — "Senior Data Analyst" in New York,
+  answered directly: 45 unique postings, median advertised salary
+  USD 120,000 (P25 95,209 / P75 175,000), salary disclosed in 82%.
+- `ambiguous-run.json` / `.md` / `-qa.json` — "data jobs" resolved through one
+  clarification round ("Data Analyst in New York with 2 years of
+  experience"): 56 unique postings, median USD 109,250 (P25 85,000 /
+  P75 174,792), disclosed in 82%.
 
 ## Layout
 

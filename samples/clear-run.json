@@ -1,0 +1,112 @@
+{
+  "query": "Senior Data Analyst",
+  "location": "New York",
+  "generated_at": "2026-12-13T16:54:40.314551+00:00",
+  "total_postings": 45,
+  "salary": {
+    "currency": "USD",
+    "disclosed": 37,
+    "total": 45,
+    "disclosure_rate": 0.8222,
+    "median": 120000.0,
+    "p25": 95209.01999999999,
+    "p75": 175000.0
+  },
+  "top_employers": [
+    {
+      "name": "NYU Langone Health",
+      "count": 2
+    },
+    {
+      "name": "City of New York",
+      "count": 2
+    },
+    {
+      "name": "Compass",
+      "count": 2
+    },
+    {
+      "name": "SE Ranking",
+      "count": 1
+    },
+    {
+      "name": "Capital One",
+      "count": 1
+    },
+    {
+      "name": "Mode.Inc",
+      "count": 1
+    },
+    {
+      "name": "current",
+      "count": 1
+    },
+    {
+      "name": "Top Selection",
+      "count": 1
+    },
+    {
+      "name": "TEKsystems",
+      "count": 1
+    },
+    {
+      "name": "Citi",
+      "count": 1
+    }
+  ],
+  "top_skills": [
+    {
+      "name": "SQL",
+      "count": 37
+    },
+    {
+      "name": "Python",
+      "count": 26
+    },
+    {
+      "name": "Communication",
+      "count": 25
+    },
+    {
+      "name": "Data Analysis",
+      "count": 20
+    },
+    {
+      "name": "Statistics",
+      "count": 12
+    },
+    {
+      "name": "Power BI",
+      "count": 12
+    },
+    {
+      "name": "Excel",
+      "count": 11
+    },
+    {
+      "name": "Tableau",
+      "count": 10
+    },
+    {
+      "name": "Snowflake",
+      "count": 6
+    },
+    {
+      "name": "Git",
+      "count": 6
+    }
+  ],
+  "recency": {
+    "last_7_days": 20,
+    "last_30_days": 13,
+    "older_or_unknown": 12
+  },
+  "confidence": "high",
+  "summary": "Based on 45 unique postings for 'Senior Data Analyst' in New York, the median advertised salary is USD 120,000 (P25 95,209, P75 175,000), disclosed in 82% of postings. Most frequent employers: NYU Langone Health (2), City of New York (2), Compass (2). Most requested skills: SQL (37), Python (26), Communication (25), Data Analysis (20), Statistics (12).",
+  "caveats": [],
+  "queries_used": [
+    "Senior Data Analyst jobs in New York",
+    "Senior Data Analyst"
+  ],
+  "errors": []
+}
