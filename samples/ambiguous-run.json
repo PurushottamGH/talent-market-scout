@@ -1,32 +1,24 @@
 {
   "query": "Engineer, Texas",
-  "location": "Austin, TX",
-  "generated_at": "2026-12-13T17:26:29.388467+00:00",
-  "total_postings": 42,
+  "location": "Texas",
+  "generated_at": "2026-12-13T17:45:18.745517+00:00",
+  "total_postings": 32,
   "salary": {
     "currency": "USD",
-    "disclosed": 28,
-    "total": 42,
-    "disclosure_rate": 0.6667,
-    "median": 172750.0,
-    "p25": 113750.0,
-    "p75": 6000000.0
+    "disclosed": 12,
+    "total": 32,
+    "disclosure_rate": 0.375,
+    "median": 174225.0,
+    "p25": 168750.0,
+    "p75": 190625.0
   },
   "top_employers": [
     {
-      "name": "Judge Group, Inc.",
+      "name": "Toyota",
       "count": 3
     },
     {
-      "name": "Charles Schwab",
-      "count": 3
-    },
-    {
-      "name": "Experis-US",
-      "count": 2
-    },
-    {
-      "name": "PayPal",
+      "name": "Frost Bank",
       "count": 2
     },
     {
@@ -34,80 +26,89 @@
       "count": 2
     },
     {
-      "name": "Procore",
+      "name": "Realtor.com",
       "count": 2
     },
     {
-      "name": "eBay",
+      "name": "RTX",
       "count": 2
     },
     {
-      "name": "Experis",
+      "name": "Charles Schwab",
+      "count": 2
+    },
+    {
+      "name": "Chainguard",
       "count": 1
     },
     {
-      "name": "Spectraforce",
+      "name": "TEKsystems",
       "count": 1
     },
     {
-      "name": "Thales Group",
+      "name": "CLEAR - Corporate",
+      "count": 1
+    },
+    {
+      "name": "Cisco",
       "count": 1
     }
   ],
   "top_skills": [
     {
-      "name": "Java",
-      "count": 15
-    },
-    {
       "name": "Communication",
-      "count": 13
-    },
-    {
-      "name": "SQL",
-      "count": 10
+      "count": 19
     },
     {
       "name": "Python",
-      "count": 9
+      "count": 19
+    },
+    {
+      "name": "Java",
+      "count": 19
+    },
+    {
+      "name": "Kubernetes",
+      "count": 12
     },
     {
       "name": "AWS",
-      "count": 7
+      "count": 11
     },
     {
-      "name": "GCP",
-      "count": 6
+      "name": "TypeScript",
+      "count": 10
     },
     {
       "name": "Go",
-      "count": 6
+      "count": 8
     },
     {
-      "name": "Azure",
-      "count": 4
+      "name": "React",
+      "count": 8
     },
     {
-      "name": "Git",
-      "count": 4
+      "name": "Docker",
+      "count": 8
     },
     {
-      "name": "C++",
-      "count": 4
+      "name": "SQL",
+      "count": 8
     }
   ],
   "recency": {
-    "last_7_days": 18,
-    "last_30_days": 16,
-    "older_or_unknown": 8
+    "last_7_days": 23,
+    "last_30_days": 7,
+    "older_or_unknown": 2
   },
   "confidence": "high",
-  "summary": "Analysis of 42 postings indicates a median salary of 172750.0 USD across 28 disclosed postings (disclosure rate: 0.6667), with the 25th percentile at 113750.0 USD and the 75th percentile at 6000000.0 USD. Top employers are Judge Group, Inc. (3 postings) and Charles Schwab (3 postings). The most in-demand skills are Java (15 postings), Communication (13 postings), and SQL (10 postings). Most postings are recent, with 18 from the last 7 days.",
+  "summary": "Based on 32 unique postings for 'Engineer, Texas' in Texas, the median advertised salary is USD 174,225 (P25 168,750, P75 190,625), disclosed in 38% of postings. Most frequent employers: Toyota (3), Frost Bank (2), General Motors (2). Most requested skills: Communication (19), Python (19), Java (19), Kubernetes (12), AWS (11).",
   "caveats": [],
+  "assumptions": [],
+  "run_notes": [],
   "queries_used": [
-    "Software Engineer Austin, TX mid-level",
-    "mid-level Software Engineer Austin, TX",
-    "Software Engineer Austin, TX"
+    "Software Engineer jobs in Texas",
+    "Software Engineer"
   ],
   "errors": []
 }

@@ -110,11 +110,13 @@ Numeric fields in both briefs still come from the deterministic stats.
   those steps used their deterministic fallbacks while tool binding
   succeeded for all 3 planned queries (6 SerpApi calls).
 - Ambiguous query ("Engineer, Texas"): paused with a discipline question,
-  resumed with "Software Engineer in Austin, TX, mid-level", producing 42
-  unique postings, median USD 172,750 (P25 113,750), 67% disclosure,
-  confidence high. This sample predates the parser fix (it was not
-  regenerated): its P75 (6,000,000) carries the same boilerplate leak at
-  the top quartile and would now be rejected by the sanity bound.
+  resumed with "Software Engineer in Austin, TX, mid-level", producing 32
+  unique postings, median USD 174,225 (P25 168,750 / P75 190,625), 38%
+  disclosure (12/32), confidence high — regenerated with the fixed salary
+  parser, so the previous generation's leaked P75 (6,000,000) is gone.
+  This regeneration also hit Gemini rate limits on the plan, extraction,
+  and synthesize structured calls (deterministic fallbacks covered them),
+  while tool binding succeeded for both planned queries (4 SerpApi calls).
 
 One extraction batch hit a Gemini rate limit (`GoogleRateLimitError`); that
 batch silently fell back to deterministic skill extraction and the run
