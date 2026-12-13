@@ -1,112 +1,116 @@
 {
-  "query": "Senior Data Analyst",
-  "location": "New York",
-  "generated_at": "2026-12-13T16:54:40.314551+00:00",
-  "total_postings": 45,
+  "query": "Data Analyst, Bangalore",
+  "location": "Bangalore",
+  "generated_at": "2026-12-13T17:17:35.922935+00:00",
+  "total_postings": 27,
   "salary": {
     "currency": "USD",
-    "disclosed": 37,
-    "total": 45,
-    "disclosure_rate": 0.8222,
-    "median": 120000.0,
-    "p25": 95209.01999999999,
-    "p75": 175000.0
+    "disclosed": 7,
+    "total": 27,
+    "disclosure_rate": 0.2593,
+    "median": 6000000.0,
+    "p25": 6000000.0,
+    "p75": 1560000000.0
   },
   "top_employers": [
     {
-      "name": "NYU Langone Health",
+      "name": "Alstom",
       "count": 2
     },
     {
-      "name": "City of New York",
+      "name": "Labcorp",
       "count": 2
     },
     {
-      "name": "Compass",
+      "name": "Eurofins",
       "count": 2
     },
     {
-      "name": "SE Ranking",
+      "name": "S&P Global",
       "count": 1
     },
     {
-      "name": "Capital One",
+      "name": "Moody's",
       "count": 1
     },
     {
-      "name": "Mode.Inc",
+      "name": "Rolls-Royce",
       "count": 1
     },
     {
-      "name": "current",
+      "name": "Thermo Fisher Scientific",
       "count": 1
     },
     {
-      "name": "Top Selection",
+      "name": "AIRBUS INDIA PRIVATE LIMITED",
       "count": 1
     },
     {
-      "name": "TEKsystems",
+      "name": "IFOCUS SYSTEC (INDIA) PVT. LTD.",
       "count": 1
     },
     {
-      "name": "Citi",
+      "name": "Rockwell Automation",
       "count": 1
     }
   ],
   "top_skills": [
     {
-      "name": "SQL",
-      "count": 37
-    },
-    {
-      "name": "Python",
-      "count": 26
-    },
-    {
-      "name": "Communication",
-      "count": 25
-    },
-    {
       "name": "Data Analysis",
-      "count": 20
-    },
-    {
-      "name": "Statistics",
-      "count": 12
+      "count": 3
     },
     {
       "name": "Power BI",
-      "count": 12
+      "count": 3
     },
     {
-      "name": "Excel",
-      "count": 11
+      "name": "Python",
+      "count": 3
     },
     {
-      "name": "Tableau",
-      "count": 10
+      "name": "SQL",
+      "count": 3
     },
     {
-      "name": "Snowflake",
-      "count": 6
+      "name": "AWS",
+      "count": 2
     },
     {
-      "name": "Git",
-      "count": 6
+      "name": "Data Visualization",
+      "count": 1
+    },
+    {
+      "name": "Power Query",
+      "count": 1
+    },
+    {
+      "name": "Azure",
+      "count": 1
+    },
+    {
+      "name": "Google BigQuery",
+      "count": 1
+    },
+    {
+      "name": "Power Platform",
+      "count": 1
     }
   ],
   "recency": {
-    "last_7_days": 20,
-    "last_30_days": 13,
-    "older_or_unknown": 12
+    "last_7_days": 17,
+    "last_30_days": 8,
+    "older_or_unknown": 2
   },
-  "confidence": "high",
-  "summary": "Based on 45 unique postings for 'Senior Data Analyst' in New York, the median advertised salary is USD 120,000 (P25 95,209, P75 175,000), disclosed in 82% of postings. Most frequent employers: NYU Langone Health (2), City of New York (2), Compass (2). Most requested skills: SQL (37), Python (26), Communication (25), Data Analysis (20), Statistics (12).",
-  "caveats": [],
+  "confidence": "medium",
+  "summary": "The dataset contains 27 total postings, indicating thin evidence overall. By posting recency, 17 were within the last 7 days, 8 within the last 30 days, and 2 are older or unknown. Top employers are Alstom (2), Labcorp (2), and Eurofins (2), followed by several employers with 1 posting each. Top skills are tied among Data Analysis (3), Power BI (3), Python (3), and SQL (3), followed by AWS (2). Salary disclosure is limited to 7 postings (disclosure rate of 0.2593), with a median of 6000000.0 USD, p25 of 6000000.0 USD, and p75 of 1560000000.0 USD.",
+  "caveats": [
+    "Salary was disclosed in only 26% of postings, so the salary range rests on a minority of the sample.",
+    "Evidence is thin due to a low sample size of 27 total postings."
+  ],
   "queries_used": [
-    "Senior Data Analyst jobs in New York",
-    "Senior Data Analyst"
+    "Data Analyst Bangalore",
+    "Data Analyst jobs in Bangalore",
+    "Data Analyst openings in Bangalore"
   ],
   "errors": []
 }

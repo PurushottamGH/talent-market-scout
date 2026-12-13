@@ -13,8 +13,18 @@ assess_query ──ambiguous──▶ ask_clarification (interrupt) ──▶ as
      │ clear / rounds exhausted
      ▼
 plan_search ─▶ fetch_jobs (SerpApi, ≤3 pages/query) ─▶ dedupe_jobs
-     ─▶ extract_batch ×N  (Send, batches of 25) ─▶ analyze ─▶ synthesize ─▶ END
+     ▲                                                    │ <15 unique postings
+     └──────────── broaden_search (≤2 retries) ◀──────────┘   and retries left
+                                                          │ otherwise
+                                                          ▼
+     extract_batch ×N (Send, batches of 25) ─▶ analyze ─▶ synthesize ─▶ END
 ```
+
+After dedupe, if fewer than 15 unique postings remain and fewer than 2
+search retries have been used, `broaden_search` widens the queries (first
+dropping seniority words like "Senior", then relaxing location), increments
+`search_retry_count`, and loops back to `fetch_jobs`. A caveat records this
+whenever it happens.
 
 - `src/scout/analytics.py` — pure-Python dedupe, salary normalization
   (hourly ×2080, monthly ×12), median/P25/P75, disclosure rate, employer and
@@ -23,12 +33,17 @@ plan_search ─▶ fetch_jobs (SerpApi, ≤3 pages/query) ─▶ dedupe_jobs
   `next_page_token` pagination, a 3-page-per-query cap, and retries
   (`MAX_RETRIES = 2`, exponential backoff). Errors are returned, never
   fabricated postings.
-- `src/scout/nodes.py` / `graph.py` — LangGraph nodes and graph with
-  conditional edges, `Send()` batching, `MemorySaver` checkpointer and
-  `InMemoryStore`. If an LLM key is configured, the LLM does ambiguity
-  judging, search planning, per-batch skill extraction, and summary/caveat
-  drafting (its numeric fields are overridden by the deterministic stats);
-  without one, the same nodes use deterministic heuristics/templates.
+- `src/scout/nodes.py` / `graph.py` — LangGraph nodes and graph with both
+  conditional edges (clarification after assessment; broaden-or-extract after
+  dedupe), `Send()` batching, `MemorySaver` checkpointer and `InMemoryStore`.
+  If an LLM key is configured, the LLM judges ambiguity, plans the search,
+  chooses `search_google_jobs` arguments via `llm.bind_tools([...])` in
+  `fetch_jobs`, extracts skills per batch, and drafts the summary/caveats
+  via `with_structured_output(MarketBrief)` (its numeric fields are
+  overridden by the deterministic stats). Without a key — or if binding the
+  tool fails — `fetch_jobs` falls back to calling the same fetcher
+  deterministically with the planned query/location, and the other nodes use
+  deterministic heuristics/templates over the same grounded stats.
 - `src/scout/cli.py` — interactive CLI (`interrupt()` / `Command(resume=...)`).
 - `src/scout/web.py` — minimal FastAPI + single-page UI with the same
   pause/resume flow.
@@ -46,9 +61,13 @@ copy .env.example .env        # then put your keys in .env (never commit it)
 
 - `SERPAPI_API_KEY` — required for live postings.
 - One LLM key to enable LLM steps: `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`,
-  `GOOGLE_API_KEY`, `GROQ_API_KEY`, or `OPENROUTER_API_KEY`
-  (auto-selected in that order; override with `LLM_PROVIDER` / `LLM_MODEL`).
-  With no LLM key the agent still runs end-to-end deterministically.
+  `GOOGLE_API_KEY` or its alias `GEMINI_API_KEY`, `GROQ_API_KEY`, or
+  `OPENROUTER_API_KEY` (auto-selected in that order; override with
+  `LLM_PROVIDER` / `LLM_MODEL`). With no LLM key the agent still runs
+  end-to-end deterministically. If your environment sets
+  `GOOGLE_GEMINI_BASE_URL` to a third-party gateway, unset it to call the
+  Gemini API directly — some gateways reject generic API clients (see
+  `WRITEUP.md`).
 
 Quota discipline: at most 3 SerpApi pages per query variant and 2 query
 variants per run by default (≤6 calls/run), while batching/splitting logic
@@ -80,20 +99,23 @@ pytest -q
 
 `tests/test_analytics.py` covers salary normalization, dedupe, skill merging,
 percentiles, disclosure, and >200 batch splitting. `tests/test_graph.py`
-covers HITL interrupt/resume, vague-answer handling, the retry cap, SerpApi
+covers HITL interrupt/resume, vague-answer handling, the specificity rule for
+pausing, the `dedupe → broaden_search → fetch_jobs` loop (<15 postings, capped
+at 2 retries), LLM tool binding in `fetch_jobs`, the SerpApi retry cap,
 pagination/failure honesty, and batched extraction. Mocks live only in tests.
 
 ## Samples
 
-Two real runs (no fabricated postings) live in `samples/`:
+Two real runs through the live LLM path (Gemini tool-calling plus structured
+output; no fabricated postings; 12 SerpApi calls total) live in `samples/`:
 
-- `clear-run.json` / `.md` / `-qa.json` — "Senior Data Analyst" in New York,
-  answered directly: 45 unique postings, median advertised salary
-  USD 120,000 (P25 95,209 / P75 175,000), salary disclosed in 82%.
-- `ambiguous-run.json` / `.md` / `-qa.json` — "data jobs" resolved through one
-  clarification round ("Data Analyst in New York with 2 years of
-  experience"): 56 unique postings, median USD 109,250 (P25 85,000 /
-  P75 174,792), disclosed in 82%.
+- `clear-run.json` / `.md` / `-qa.json` — "Data Analyst, Bangalore", answered
+  directly with no pause: 27 unique postings, salary disclosed in 26%
+  (7/27; see the salary-format quirk in `WRITEUP.md`).
+- `ambiguous-run.json` / `.md` / `-qa.json` — "Engineer, Texas" paused for
+  clarification and resumed with "Software Engineer in Austin, TX,
+  mid-level": 42 unique postings, median advertised salary USD 172,750
+  (P25 113,750), disclosed in 67%, confidence high.
 
 ## Layout
 

@@ -28,7 +28,14 @@ answers ("anything") are detected and re-asked, but clarification is capped
 at two rounds: after that the run proceeds with an explicit caveat instead
 of looping forever.
 
-**Batching with `Send()`.** After dedupe, postings are chunked (25 per batch)
+**Thin-evidence loop.** Dedupe is followed by a conditional edge: fewer than
+15 unique postings (and fewer than 2 retries used) routes to
+`broaden_search`, which widens title variants first (seniority words dropped)
+and relaxes location on the second retry, increments `search_retry_count`,
+and loops back to `fetch_jobs`. The brief carries a caveat whenever this
+fires, so a broadened sample is never silently presented as a precise one.
+
+**Batching with `Send()`.** Once dedupe yields enough postings, they are chunked (25 per batch)
 and dispatched with `Send()` to parallel extraction nodes, then reduced into
 stats. Live runs are quota-capped far below this — at most 3 SerpApi pages
 per query variant — but the same path handles 200+ postings (tested), so
@@ -42,28 +49,67 @@ evidence-based: `high` needs ≥25 postings with ≥30% salary disclosure.
 **No LLM key required.** `config.get_llm()` auto-selects a provider from
 `.env`; with none configured, nodes fall back to readable heuristics
 (role/seniority/location detection, an alias lexicon for skills, template
-summaries over the same stats). The sample runs in `samples/` were produced
-this way against live SerpApi data, so they are reproducible without any
-LLM spend. Adding a key upgrades the same nodes to structured-output LLM
-calls without changing interfaces.
+summaries over the same stats). In `fetch_jobs`, a configured LLM is bound to
+the SerpApi tool (`llm.bind_tools([search_google_jobs])`) and chooses the
+tool arguments itself; if binding or the model call fails, the node falls
+back to invoking the same fetcher with the planned query/location, so LLM
+availability never changes what the evidence is — only who picks the search
+string. The sample runs in `samples/` were regenerated through the real LLM
+path (tool calling plus `with_structured_output(MarketBrief)`), and the
+run wrapper recorded every structured-output and tool-binding call.
+
+**Live-run quirks worth knowing.** Getting the Gemini path to work took
+three fixes, none of them in the graph logic: (1) this machine's environment
+sets `GOOGLE_GEMINI_BASE_URL=https://agentrouter.org`, which silently
+redirected the Google SDK to a gateway that rejects generic HTTP clients
+with a misleading 401 ("unauthorized client detected") — the same key
+returned 200 against Google's real endpoint, which is how the redirect was
+found; (2) the first supplied key's project had a billing hold (403 from
+Google), fixed by using a different key; (3) the previously default model
+`gemini-2.0-flash` has been retired — Google's 404 names `gemini-3.8-flash`
+as the replacement, which is now the config default. Two smaller quirks:
+`gemini-3.8-flash` warns that sampling parameters such as `temperature` are
+ignored (fixed sampling defaults), so the configured `temperature=0` is
+advisory only for this model; and the ambiguity judge initially paused on
+"Data Analyst, Bangalore" for missing seniority, which is why assessment now
+treats a specific role title plus a location as searchable as-is (pinned by
+tests with a fake structured-output LLM). The lesson: probe the provider
+endpoint directly (`GET /v1beta/models` with `x-goog-api-key`) before
+debugging model code.
 
 ## Results from the sample runs
 
-Both samples in `samples/` are real SerpApi runs (13 searches total including
-a one-page probe), produced without an LLM key:
+Both samples in `samples/` were regenerated through the real LLM path
+(Gemini `gemini-3.8-flash`): the run recorded 5 successful `SearchPlan`
+structured calls, 6 `llm.bind_tools([search_google_jobs])` calls (the model
+chose the tool arguments from the planned queries), 3 successful
+`BatchExtraction` calls, and 2 successful `with_structured_output(MarketBrief)`
+calls. Total SerpApi usage across both runs: exactly 12 calls (3 planned
+queries × 2 pages × 2 runs; neither run needed the broaden loop). Numeric
+fields in both briefs still come from the deterministic stats — the LLM
+drafted only the summaries/caveats.
 
-- Clear query ("Senior Data Analyst", New York): 45 unique postings, median
-  advertised salary USD 120,000 (P25 95,209 / P75 175,000), 82% salary
-  disclosure, top skills SQL (37) and Python (26).
-- Ambiguous query ("data jobs"): one clarification round produced 56 unique
-  postings, median USD 109,250 (P25 85,000 / P75 174,792), 82% disclosure.
-  The same employers/skills dominating both runs is a useful sanity signal
-  that clarification converged on the intended market.
+- Clear query ("Data Analyst, Bangalore"): no pause, 27 unique postings,
+  confidence medium. Salary was disclosed in only 7/27 postings (26%), and
+  the resulting quartiles are implausible as USD figures (median
+  6,000,000, P75 1,560,000,000): Bangalore salary strings arrive in mixed
+  formats/currencies, the parser groups by the dominant detected currency,
+  and large non-salary numbers in snippets leak through the description
+  fallback. The brief's low-disclosure caveat flags the thin evidence, but
+  ₹/INR-aware parsing plus outlier rejection is the honest follow-up fix
+  (below) — the sample is kept as generated rather than hand-corrected.
+- Ambiguous query ("Engineer, Texas"): paused with a discipline question,
+  resumed with "Software Engineer in Austin, TX, mid-level", producing 42
+  unique postings, median USD 172,750 (P25 113,750), 67% disclosure,
+  confidence high. Its P75 (6,000,000) shows the same outlier leak from
+  salary strings in descriptions, at the top quartile only.
 
-One honest wart: SerpApi occasionally returns placeholder company strings
-(e.g. "current"), which flow into the employer table unchanged. Filtering
-those would be a one-line denylist in `analytics.py` once more samples show
-which placeholders actually recur.
+One extraction batch hit a Gemini rate limit (`GoogleRateLimitError`); that
+batch silently fell back to deterministic skill extraction and the run
+completed — exactly the degradation path the no-key fallback exists for,
+observed live. An older wart remains: SerpApi occasionally returns
+placeholder company strings (e.g. "current"), which flow into the employer
+table unchanged.
 
 ## Secret handling
 
@@ -75,7 +121,9 @@ of the `api_key` parameter before they can reach logs, briefs, or commits.
 
 - Persist checkpoints (`SqliteSaver`) so web runs survive restarts.
 - Cache SerpApi pages per query+location to spend quota once for repeat runs.
-- Location-aware currency handling beyond the dominant-currency rule, and
+- Location-aware currency handling beyond the dominant-currency rule
+  (₹/INR lakh/crore formats and outlier rejection for non-salary figures in
+  descriptions, both observed in the Bangalore/Austin samples), and
   per-seniority salary cuts once sample sizes allow.
 - A second pass that fetches full descriptions for postings whose snippets
   omit salary, to raise the disclosure rate honestly.
